@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Microphone Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+        }
+        button {
+            padding: 10px 20px;
+            font-size: 16px;
+            margin: 10px;
+            cursor: pointer;
+        }
+        #status {
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 5px;
+            font-weight: bold;
+        }
+        .success {
+            background: #d4edda;
+            color: #155724;
+        }
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        .info {
+            background: #d1ecf1;
+            color: #0c5460;
+        }
+        #log {
+            background: #f5f5f5;
+            padding: 15px;
+            border-radius: 5px;
+            max-height: 400px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 12px;
+        }
+        .log-entry {
+            margin: 5px 0;
+            padding: 5px;
+            border-left: 3px solid #ccc;
+            padding-left: 10px;
+        }
+        canvas {
+            border: 1px solid #ccc;
+            margin: 20px 0;
+            width: 100%;
+            height: 100px;
+        }
+    </style>
+</head>
+<body>
+    <h1>🎤 Microphone Test</h1>
+    <p>This page tests if your browser can access the microphone properly.</p>
+
+    <div id="status" class="info">Click "Test Microphone" to begin</div>
+
+    <button id="testBtn">Test Microphone</button>
+    <button id="stopBtn" disabled>Stop</button>
+
+    <canvas id="visualizer"></canvas>
+
+    <h2>Log:</h2>
+    <div id="log"></div>
+
+    <script>
+        const testBtn = document.getElementById('testBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const status = document.getElementById('status');
+        const log = document.getElementById('log');
+        const canvas = document.getElementById('visualizer');
+        const ctx = canvas.getContext('2d');
+
+        let stream = null;
+        let audioContext = null;
+        let analyser = null;
+        let animationId = null;
+
+        function addLog(message, type = 'info') {
+            const entry = document.createElement('div');
+            entry.className = 'log-entry';
+            entry.style.borderLeftColor = type === 'error' ? '#dc3545' : type === 'success' ? '#28a745' : '#007bff';
+            entry.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+            log.appendChild(entry);
+            log.scrollTop = log.scrollHeight;
+        }
+
+        function updateStatus(message, type) {
+            status.textContent = message;
+            status.className = type;
+        }
+
+        function visualize() {
+            canvas.width = canvas.offsetWidth;
+            canvas.height = canvas.offsetHeight;
+
+            const bufferLength = analyser.frequencyBinCount;
+            const dataArray = new Uint8Array(bufferLength);
+
+            function draw() {
+                animationId = requestAnimationFrame(draw);
+
+                analyser.getByteTimeDomainData(dataArray);
+
+                ctx.fillStyle = '#f5f5f5';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                ctx.lineWidth = 2;
+                ctx.strokeStyle = '#007bff';
+                ctx.beginPath();
+
+                const sliceWidth = canvas.width / bufferLength;
+                let x = 0;
+
+                for (let i = 0; i < bufferLength; i++) {
+                    const v = dataArray[i] / 128.0;
+                    const y = v * canvas.height / 2;
+
+                    if (i === 0) {
+                        ctx.moveTo(x, y);
+                    } else {
+                        ctx.lineTo(x, y);
+                    }
+
+                    x += sliceWidth;
+                }
+
+                ctx.lineTo(canvas.width, canvas.height / 2);
+                ctx.stroke();
+
+                // Calculate volume
+                let sum = 0;
+                for (let i = 0; i < bufferLength; i++) {
+                    sum += Math.abs(dataArray[i] - 128);
+                }
+                const volume = sum / bufferLength;
+
+                // Show volume level
+                ctx.fillStyle = '#28a745';
+                ctx.fillRect(10, 10, volume * 2, 20);
+            }
+
+            draw();
+        }
+
+        testBtn.addEventListener('click', async () => {
+            try {
+                addLog('Starting microphone test...');
+                updateStatus('Requesting microphone access...', 'info');
+
+                addLog('Checking if getUserMedia is supported...');
+                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                    throw new Error('getUserMedia is not supported in this browser');
+                }
+                addLog('✓ getUserMedia is supported', 'success');
+
+                addLog('Requesting microphone with constraints...');
+                const constraints = {
+                    audio: {
+                        echoCancellation: true,
+                        noiseSuppression: true,
+                        autoGainControl: true,
+                        sampleRate: 48000,
+                    },
+                    video: false
+                };
+                addLog('Constraints: ' + JSON.stringify(constraints, null, 2));
+
+                stream = await navigator.mediaDevices.getUserMedia(constraints);
+                addLog('✓ Microphone access granted!', 'success');
+
+                const tracks = stream.getAudioTracks();
+                addLog(`Audio tracks: ${tracks.length}`);
+
+                tracks.forEach((track, index) => {
+                    addLog(`Track ${index}:`);
+                    addLog(`  - ID: ${track.id}`);
+                    addLog(`  - Label: ${track.label}`);
+                    addLog(`  - Enabled: ${track.enabled}`);
+                    addLog(`  - Muted: ${track.muted}`);
+                    addLog(`  - Ready state: ${track.readyState}`);
+
+                    const settings = track.getSettings();
+                    addLog(`  - Settings: ${JSON.stringify(settings, null, 2)}`);
+
+                    const capabilities = track.getCapabilities();
+                    addLog(`  - Capabilities: ${JSON.stringify(capabilities, null, 2)}`);
+                });
+
+                updateStatus('✓ Microphone is working! Speak to see the waveform.', 'success');
+
+                // Set up visualization
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                const source = audioContext.createMediaStreamSource(stream);
+                analyser = audioContext.createAnalyser();
+                analyser.fftSize = 2048;
+                source.connect(analyser);
+
+                visualize();
+
+                testBtn.disabled = true;
+                stopBtn.disabled = false;
+
+                addLog('Visualization started');
+
+            } catch (error) {
+                addLog(`✗ Error: ${error.name}`, 'error');
+                addLog(`Message: ${error.message}`, 'error');
+                addLog(`Stack: ${error.stack}`, 'error');
+                updateStatus(`✗ Failed: ${error.message}`, 'error');
+
+                if (error.name === 'NotAllowedError') {
+                    addLog('Microphone permission was denied. Please allow microphone access and try again.', 'error');
+                } else if (error.name === 'NotFoundError') {
+                    addLog('No microphone was found. Please connect a microphone and try again.', 'error');
+                } else if (error.name === 'NotReadableError') {
+                    addLog('Microphone is already in use by another application.', 'error');
+                }
+            }
+        });
+
+        stopBtn.addEventListener('click', () => {
+            if (stream) {
+                stream.getTracks().forEach(track => {
+                    track.stop();
+                    addLog(`Stopped track: ${track.label}`);
+                });
+                stream = null;
+            }
+
+            if (audioContext) {
+                audioContext.close();
+                audioContext = null;
+            }
+
+            if (animationId) {
+                cancelAnimationFrame(animationId);
+                animationId = null;
+            }
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            testBtn.disabled = false;
+            stopBtn.disabled = true;
+
+            updateStatus('Microphone test stopped', 'info');
+            addLog('Test stopped');
+        });
+
+        addLog('Page loaded. Ready to test microphone.');
+    </script>
+</body>
+</html>
