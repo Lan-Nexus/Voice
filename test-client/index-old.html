@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Voice Server Test Client</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            color: white;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .panel {
+            background: white;
+            border-radius: 12px;
+            padding: 25px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        .panel h2 {
+            color: #667eea;
+            margin-bottom: 20px;
+            font-size: 1.5em;
+            border-bottom: 2px solid #667eea;
+            padding-bottom: 10px;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 600;
+            color: #555;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #e0e0e0;
+            border-radius: 6px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+
+        input:focus, select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        /* Custom slider styling */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: rgba(0, 0, 0, 0.1);
+            height: 8px;
+            border-radius: 4px;
+            padding: 0;
+            border: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #667eea;
+            cursor: pointer;
+            border: 2px solid white;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #667eea;
+            cursor: pointer;
+            border: 2px solid white;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+
+        input[type="range"]:focus {
+            outline: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb:hover {
+            background: #5568d3;
+        }
+
+        input[type="range"]::-moz-range-thumb:hover {
+            background: #5568d3;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            flex: 1;
+            min-width: 120px;
+        }
+
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            background: #5568d3;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-danger {
+            background: #f56565;
+            color: white;
+        }
+
+        .btn-danger:hover:not(:disabled) {
+            background: #e53e3e;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(245, 101, 101, 0.4);
+        }
+
+        .btn-warning {
+            background: #ed8936;
+            color: white;
+        }
+
+        .btn-warning:hover:not(:disabled) {
+            background: #dd6b20;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(237, 137, 54, 0.4);
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .status {
+            padding: 12px;
+            border-radius: 6px;
+            margin-bottom: 15px;
+            font-weight: 600;
+        }
+
+        .status-disconnected {
+            background: #fed7d7;
+            color: #c53030;
+        }
+
+        .status-connected {
+            background: #c6f6d5;
+            color: #22543d;
+        }
+
+        .status-connecting {
+            background: #feebc8;
+            color: #7c2d12;
+        }
+
+        .participants {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+            gap: 15px;
+            margin-top: 15px;
+        }
+
+        .participant-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            position: relative;
+            transition: box-shadow 0.2s, border 0.2s;
+        }
+
+        .participant-card.local {
+            border: 3px solid #48bb78;
+        }
+
+        .participant-card.speaking {
+            box-shadow: 0 0 20px rgba(72, 187, 120, 0.6);
+            border: 3px solid #48bb78;
+        }
+
+        .participant-name {
+            font-weight: 600;
+            font-size: 1.1em;
+            margin-bottom: 5px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .activity-indicator {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #718096;
+            transition: background 0.2s;
+        }
+
+        .activity-indicator.active {
+            background: #48bb78;
+            box-shadow: 0 0 10px rgba(72, 187, 120, 0.8);
+        }
+
+        .participant-id {
+            font-size: 0.85em;
+            opacity: 0.8;
+        }
+
+        .log {
+            background: #2d3748;
+            color: #e2e8f0;
+            padding: 15px;
+            border-radius: 6px;
+            max-height: 300px;
+            overflow-y: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+        }
+
+        .log-entry {
+            padding: 5px 0;
+            border-bottom: 1px solid #4a5568;
+        }
+
+        .log-entry:last-child {
+            border-bottom: none;
+        }
+
+        .log-time {
+            color: #a0aec0;
+            margin-right: 10px;
+        }
+
+        .log-info {
+            color: #63b3ed;
+        }
+
+        .log-success {
+            color: #68d391;
+        }
+
+        .log-error {
+            color: #fc8181;
+        }
+
+        .log-warning {
+            color: #f6ad55;
+        }
+
+        .file-input-wrapper {
+            position: relative;
+            display: inline-block;
+            width: 100%;
+        }
+
+        .file-input-wrapper input[type="file"] {
+            position: absolute;
+            left: -9999px;
+        }
+
+        .file-input-label {
+            display: block;
+            padding: 10px;
+            background: #f7fafc;
+            border: 2px dashed #cbd5e0;
+            border-radius: 6px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .file-input-label:hover {
+            background: #edf2f7;
+            border-color: #667eea;
+        }
+
+        .file-selected {
+            color: #667eea;
+            font-weight: 600;
+        }
+
+        .radio-group {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 15px;
+        }
+
+        .radio-option {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .radio-option input[type="radio"] {
+            width: auto;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .streaming {
+            animation: pulse 2s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎤 Voice Server Test Client</h1>
+
+        <div class="panel">
+            <h2>Connection Settings</h2>
+            <div class="form-group">
+                <label>Server URL</label>
+                <input type="text" id="serverUrl" value="ws://10.79.101.18:8080" placeholder="ws://10.79.101.18:8080">
+            </div>
+            <div class="form-group">
+                <label>Room ID</label>
+                <input type="text" id="roomId" value="test-room-1" placeholder="test-room-1">
+            </div>
+            <div class="form-group">
+                <label>Username</label>
+                <input type="text" id="username" value="TestUser" placeholder="Your name">
+            </div>
+            <div class="form-group">
+                <label>JWT Token</label>
+                <input type="text" id="jwtToken" placeholder="Paste your JWT token" required>
+            </div>
+        </div>
+
+        <div class="panel">
+            <h2>Audio Source</h2>
+            <div class="radio-group">
+                <div class="radio-option">
+                    <input type="radio" id="sourceMic" name="audioSource" value="microphone" checked>
+                    <label for="sourceMic" style="margin: 0;">Microphone</label>
+                </div>
+                <div class="radio-option">
+                    <input type="radio" id="sourceFile" name="audioSource" value="file">
+                    <label for="sourceFile" style="margin: 0;">MP3 File</label>
+                </div>
+            </div>
+            <div id="fileInputContainer" style="display: none;">
+                <div class="file-input-wrapper">
+                    <input type="file" id="audioFile" accept="audio/*">
+                    <label for="audioFile" class="file-input-label">
+                        <span id="fileName">Click to select an audio file</span>
+                    </label>
+                </div>
+            </div>
+        </div>
+
+        <div class="panel">
+            <h2>Input Sensitivity</h2>
+            <div class="form-group">
+                <label style="display: flex; justify-content: space-between; align-items: center;">
+                    <span>Noise Gate Threshold</span>
+                    <span id="thresholdValue" style="font-weight: 600; color: #667eea;">-50 dB</span>
+                </label>
+                <div style="position: relative; padding: 10px 0;">
+                    <div id="micLevelIndicator" style="position: absolute; left: 0; top: 50%; transform: translateY(-50%); height: 8px; width: 0%; background: #48bb78; border-radius: 4px; pointer-events: none; z-index: 1; transition: width 0.05s;"></div>
+                    <input type="range" id="noiseGateThreshold" min="-80" max="-10" value="-50" step="1" style="width: 100%; position: relative; z-index: 2;">
+                </div>
+                <small style="color: #666;">Green bar shows current input level. Drag slider to set threshold.</small>
+            </div>
+        </div>
+
+        <div class="panel">
+            <h2>Connection Status</h2>
+            <div id="status" class="status status-disconnected">
+                Disconnected
+            </div>
+            <div class="button-group">
+                <button id="connectBtn" class="btn-primary">Connect</button>
+                <button id="disconnectBtn" class="btn-danger" disabled>Disconnect</button>
+                <button id="muteBtn" class="btn-warning" disabled>Mute</button>
+            </div>
+        </div>
+
+        <div class="panel">
+            <h2>Participants</h2>
+            <div id="participants" class="participants">
+                <div style="color: #999; text-align: center; padding: 20px;">
+                    No participants yet
+                </div>
+            </div>
+        </div>
+
+        <div class="panel">
+            <h2>Activity Log</h2>
+            <div id="log" class="log"></div>
+        </div>
+    </div>
+
+    <script src="voice-client.js"></script>
+    <script>
+        let voiceClient = null;
+        let isMuted = false;
+
+        // UI Elements
+        const serverUrl = document.getElementById('serverUrl');
+        const roomId = document.getElementById('roomId');
+        const username = document.getElementById('username');
+        const jwtToken = document.getElementById('jwtToken');
+        const status = document.getElementById('status');
+        const connectBtn = document.getElementById('connectBtn');
+        const disconnectBtn = document.getElementById('disconnectBtn');
+        const muteBtn = document.getElementById('muteBtn');
+        const participants = document.getElementById('participants');
+        const log = document.getElementById('log');
+        const audioFile = document.getElementById('audioFile');
+        const fileName = document.getElementById('fileName');
+        const sourceMic = document.getElementById('sourceMic');
+        const sourceFile = document.getElementById('sourceFile');
+        const fileInputContainer = document.getElementById('fileInputContainer');
+        const noiseGateThreshold = document.getElementById('noiseGateThreshold');
+        const thresholdValue = document.getElementById('thresholdValue');
+        const micLevelIndicator = document.getElementById('micLevelIndicator');
+
+        // Load saved preferences from localStorage
+        const savedThreshold = localStorage.getItem('voiceClient.noiseGateThreshold');
+        if (savedThreshold !== null) {
+            noiseGateThreshold.value = savedThreshold;
+            thresholdValue.textContent = `${savedThreshold} dB`;
+        }
+
+        const savedUsername = localStorage.getItem('voiceClient.username');
+        if (savedUsername !== null) {
+            username.value = savedUsername;
+        }
+
+        const savedJwtToken = localStorage.getItem('voiceClient.jwtToken');
+        if (savedJwtToken !== null) {
+            jwtToken.value = savedJwtToken;
+        }
+
+
+        // Save username to localStorage when changed
+        username.addEventListener('change', () => {
+            localStorage.setItem('voiceClient.username', username.value);
+        });
+
+        // Save JWT token to localStorage when changed
+        jwtToken.addEventListener('change', () => {
+            localStorage.setItem('voiceClient.jwtToken', jwtToken.value);
+        });
+
+        // Audio source toggle
+        sourceMic.addEventListener('change', () => {
+            fileInputContainer.style.display = 'none';
+        });
+
+        sourceFile.addEventListener('change', () => {
+            fileInputContainer.style.display = 'block';
+        });
+
+        // File selection
+        audioFile.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                fileName.textContent = e.target.files[0].name;
+                fileName.classList.add('file-selected');
+            } else {
+                fileName.textContent = 'Click to select an audio file';
+                fileName.classList.remove('file-selected');
+            }
+        });
+
+        // Noise gate threshold slider
+        noiseGateThreshold.addEventListener('input', (e) => {
+            const value = e.target.value;
+            thresholdValue.textContent = `${value} dB`;
+
+            // Save to localStorage
+            localStorage.setItem('voiceClient.noiseGateThreshold', value);
+
+            if (voiceClient) {
+                voiceClient.setNoiseGateThreshold(parseFloat(value));
+            }
+        });
+
+        // Logging
+        function addLog(message, type = 'info') {
+            const time = new Date().toLocaleTimeString();
+            const entry = document.createElement('div');
+            entry.className = 'log-entry';
+            entry.innerHTML = `<span class="log-time">${time}</span><span class="log-${type}">${message}</span>`;
+            log.appendChild(entry);
+            log.scrollTop = log.scrollHeight;
+        }
+
+        // Update status
+        function updateStatus(state, message) {
+            status.className = 'status status-' + state;
+            status.textContent = message;
+        }
+
+        // Store speaking timeout timers
+        let speakingTimeouts = {};
+
+        // Update participants list
+        function updateParticipants(participantsList) {
+            if (participantsList.length === 0) {
+                participants.innerHTML = '<div style="color: #999; text-align: center; padding: 20px;">No participants yet</div>';
+                return;
+            }
+
+            participants.innerHTML = '';
+            participantsList.forEach(p => {
+                const card = document.createElement('div');
+                card.className = 'participant-card';
+                card.id = `participant-${p.userId}`;
+                if (p.isLocal) {
+                    card.classList.add('local');
+                }
+                card.innerHTML = `
+                    <div class="participant-name">
+                        <div class="activity-indicator" id="activity-${p.userId}"></div>
+                        ${p.username} ${p.isLocal ? '(You)' : ''}
+                    </div>
+                    <div class="participant-id">${p.userId}</div>
+                `;
+                participants.appendChild(card);
+            });
+        }
+
+        // Connect button
+        connectBtn.addEventListener('click', async () => {
+            try {
+                connectBtn.disabled = true;
+                updateStatus('connecting', 'Connecting...');
+                addLog('Connecting to voice server...', 'info');
+
+                // Validate JWT token
+                if (!jwtToken.value || jwtToken.value.trim() === '') {
+                    throw new Error('JWT token is required');
+                }
+
+                // Generate a unique user ID for this session
+                const userId = 'user-' + Math.random().toString(36).substr(2, 9);
+                const localUserId = userId; // Store for filtering local events
+
+                const audioSource = sourceMic.checked ? 'microphone' : 'file';
+                const config = {
+                    serverUrl: serverUrl.value,
+                    roomId: roomId.value,
+                    username: username.value,
+                    userId: userId,
+                    jwtToken: jwtToken.value,
+                    audioSource: audioSource,
+                    audioFile: audioSource === 'file' ? audioFile.files[0] : null
+                };
+
+                if (audioSource === 'file' && !config.audioFile) {
+                    throw new Error('Please select an audio file');
+                }
+
+                voiceClient = new VoiceClient(config);
+
+                // Event listeners
+                voiceClient.on('connected', () => {
+                    updateStatus('connected', 'Connected');
+                    addLog('Connected to voice server', 'success');
+                    connectBtn.disabled = true;
+                    disconnectBtn.disabled = false;
+                    muteBtn.disabled = false;
+                });
+
+                voiceClient.on('joined-room', (data) => {
+                    addLog(`Joined room: ${data.roomId}`, 'success');
+                });
+
+                voiceClient.on('disconnected', () => {
+                    updateStatus('disconnected', 'Disconnected');
+                    addLog('Disconnected from voice server', 'warning');
+                    connectBtn.disabled = false;
+                    disconnectBtn.disabled = true;
+                    muteBtn.disabled = true;
+                    updateParticipants([]);
+                });
+
+                voiceClient.on('user-joined', (data) => {
+                    addLog(`${data.username} joined the room`, 'info');
+                    updateParticipants(voiceClient.getParticipants());
+                });
+
+                voiceClient.on('user-left', (data) => {
+                    addLog(`${data.username} left the room (${data.reason})`, 'warning');
+                    updateParticipants(voiceClient.getParticipants());
+                });
+
+                voiceClient.on('error', (data) => {
+                    addLog(`Error: ${data.message}`, 'error');
+                });
+
+                voiceClient.on('streaming', () => {
+                    addLog('Started streaming audio', 'success');
+                });
+
+                voiceClient.on('audio-level', (data) => {
+                    // Update mic level indicator
+                    const dbLevel = data.level;
+                    // Map -80 to -10 dB -> 0 to 100%
+                    const percentage = Math.max(0, Math.min(100, ((dbLevel + 80) / 70) * 100));
+                    micLevelIndicator.style.width = percentage + '%';
+                });
+
+                voiceClient.on('participant-speaking', (data) => {
+                    // Don't update UI for our own local speaking events
+                    // (the audio-level event already handles our local indicator)
+                    if (data.userId === localUserId) {
+                        return;
+                    }
+                    
+                    // Update activity indicators for remote participants only
+                    const indicator = document.getElementById(`activity-${data.userId}`);
+                    const card = document.getElementById(`participant-${data.userId}`);
+                    
+                    if (indicator) {
+                        if (data.speaking) {
+                            // Clear any pending timeout for this participant
+                            if (speakingTimeouts[data.userId]) {
+                                clearTimeout(speakingTimeouts[data.userId]);
+                                delete speakingTimeouts[data.userId];
+                            }
+                            
+                            // Immediately show speaking indicator
+                            indicator.classList.add('active');
+                            card?.classList.add('speaking');
+                        } else {
+                            // Delay removing the speaking indicator by 1 second
+                            speakingTimeouts[data.userId] = setTimeout(() => {
+                                indicator.classList.remove('active');
+                                card?.classList.remove('speaking');
+                                delete speakingTimeouts[data.userId];
+                            }, 1000); // 1 second delay
+                        }
+                    }
+                });
+
+                await voiceClient.connect();
+                await voiceClient.joinRoom();
+
+                // Set initial noise gate threshold
+                voiceClient.setNoiseGateThreshold(parseFloat(noiseGateThreshold.value));
+
+            } catch (error) {
+                addLog(`Connection failed: ${error.message}`, 'error');
+                updateStatus('disconnected', 'Connection failed');
+                connectBtn.disabled = false;
+            }
+        });
+
+        // Disconnect button
+        disconnectBtn.addEventListener('click', () => {
+            if (voiceClient) {
+                voiceClient.disconnect();
+                voiceClient = null;
+            }
+        });
+
+        // Mute button
+        muteBtn.addEventListener('click', () => {
+            if (voiceClient) {
+                isMuted = !isMuted;
+                voiceClient.setMuted(isMuted);
+                muteBtn.textContent = isMuted ? 'Unmute' : 'Mute';
+                muteBtn.className = isMuted ? 'btn-primary' : 'btn-warning';
+                addLog(isMuted ? 'Microphone muted' : 'Microphone unmuted', 'info');
+            }
+        });
+
+        // Initial log
+        addLog('Test client loaded. Ready to connect.', 'info');
+    </script>
+</body>
+</html>

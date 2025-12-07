@@ -24,6 +24,7 @@ class VoiceClient {
     this.speakingStates = new Map(); // Track speaking states for immediate cutoff
     this.gateCloseTimer = null; // Timer for delayed gate closing
     this.gateIsOpen = false; // Track current gate state
+    this.speakingStopTimer = null; // Timer for delayed "stopped speaking" notification
   }
 
   /**
@@ -238,8 +239,15 @@ class VoiceClient {
         // Emit audio level for UI meter
         this.emit('audio-level', { level });
 
-        // Apply noise gate with delayed closing
+        // Determine speaking state based on audio level and mute status
         const isAboveThreshold = level > this.noiseGateThreshold;
+        const localUserId = this.config.userId;
+        const wasSpeaking = this.speakingStates.get(localUserId);
+
+        // Speaking means: not muted AND audio is above threshold
+        const currentlySpeaking = !this.isMuted && isAboveThreshold;
+
+        // Apply noise gate with delayed closing (only affects transmitted audio)
         if (!this.isMuted) {
           if (isAboveThreshold) {
             // Audio above threshold - open gate immediately
@@ -248,31 +256,55 @@ class VoiceClient {
               this.gateCloseTimer = null;
             }
             this.gateIsOpen = true;
-            this.localGainNode.gain.value = 1.0;
+            if (this.localGainNode) {
+              this.localGainNode.gain.value = 1.0;
+            }
           } else {
             // Audio below threshold - close gate after delay
             if (this.gateIsOpen && !this.gateCloseTimer) {
               // Start close timer
               this.gateCloseTimer = setTimeout(() => {
                 this.gateIsOpen = false;
-                this.localGainNode.gain.value = 0.0;
+                if (this.localGainNode) {
+                  this.localGainNode.gain.value = 0.0;
+                }
                 this.gateCloseTimer = null;
               }, 200); // 200ms delay
             }
           }
+        } else {
+          // When muted, close the gate
+          this.gateIsOpen = false;
+          if (this.localGainNode) {
+            this.localGainNode.gain.value = 0.0;
+          }
         }
 
-        // Only emit if speaking state changed (use gate state, not just threshold)
-        const localUserId = this.config.userId;
-        const wasSpeaking = this.speakingStates.get(localUserId);
-        const currentlySpeaking = this.gateIsOpen && !this.isMuted;
-
+        // Only emit if speaking state changed
         if (wasSpeaking !== currentlySpeaking) {
           this.speakingStates.set(localUserId, currentlySpeaking);
+          console.log(`Local speaking state changed: ${currentlySpeaking} for userId: ${localUserId}`);
           this.emit('participant-speaking', {
             userId: localUserId,
             speaking: currentlySpeaking
           });
+
+          // Send speaking status to server with delay for "stopped speaking"
+          if (currentlySpeaking) {
+            // Cancel any pending "stopped speaking" timer
+            if (this.speakingStopTimer) {
+              clearTimeout(this.speakingStopTimer);
+              this.speakingStopTimer = null;
+            }
+            // Immediately send "started speaking"
+            this.sendSpeakingStatus(true);
+          } else {
+            // Delay sending "stopped speaking" by 1 second
+            this.speakingStopTimer = setTimeout(() => {
+              this.sendSpeakingStatus(false);
+              this.speakingStopTimer = null;
+            }, 1000); // 1 second delay
+          }
         }
       }
 
@@ -458,6 +490,12 @@ class VoiceClient {
       switch (message.type) {
         case 'joined-room':
           console.log('Successfully joined room:', message.roomId);
+          // Add ourselves to the participants list
+          this.participants.set(this.config.userId, {
+            userId: this.config.userId,
+            username: this.config.username,
+            isLocal: true,
+          });
           this.emit('joined-room', { roomId: message.roomId });
 
           // Create and send WebRTC offer
@@ -531,6 +569,17 @@ class VoiceClient {
             userId: message.userId,
             username: message.username,
             reason: message.reason || 'unknown',
+          });
+          break;
+
+        case 'participant-speaking':
+          // Update speaking state for remote participant
+          console.log(`Remote speaking state: ${message.isSpeaking} for userId: ${message.userId}, username: ${message.username}`);
+          this.speakingStates.set(message.userId, message.isSpeaking);
+          this.emit('participant-speaking', {
+            userId: message.userId,
+            username: message.username,
+            speaking: message.isSpeaking
           });
           break;
 
@@ -621,6 +670,16 @@ class VoiceClient {
   }
 
   /**
+   * Send speaking status to server
+   */
+  sendSpeakingStatus(isSpeaking) {
+    this.sendMessage({
+      type: 'speaking-status',
+      isSpeaking: isSpeaking
+    });
+  }
+
+  /**
    * Cleanup resources
    */
   cleanup() {
@@ -634,6 +693,12 @@ class VoiceClient {
     if (this.gateCloseTimer) {
       clearTimeout(this.gateCloseTimer);
       this.gateCloseTimer = null;
+    }
+
+    // Clear speaking stop timer
+    if (this.speakingStopTimer) {
+      clearTimeout(this.speakingStopTimer);
+      this.speakingStopTimer = null;
     }
 
     // Stop local tracks
@@ -748,7 +813,7 @@ class VoiceClient {
 
     // For testing, we'll use a simple token without proper HMAC signature
     // The server must be configured to accept this or you need to provide a real token
-    const token = `${base64Header}.${base64Payload}.test-signature`;
+    const token = `${base64Header}.${base64Payload}`;
 
     console.log('Generated test token (use real JWT in production!)');
     return token;

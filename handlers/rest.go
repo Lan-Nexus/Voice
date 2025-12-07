@@ -178,3 +178,40 @@ func (h *RESTHandler) HealthCheck(c *gin.Context) {
 		"rooms":  len(h.roomManager.ListRooms()),
 	})
 }
+
+// KickParticipant handles DELETE /api/rooms/:roomId/participants/:participantId
+func (h *RESTHandler) KickParticipant(c *gin.Context) {
+	roomID := c.Param("roomId")
+	participantID := c.Param("participantId")
+
+	r, err := h.roomManager.GetRoom(roomID)
+	if err != nil {
+		if err == room.ErrRoomNotFound {
+			c.JSON(http.StatusNotFound, gin.H{"error": "room not found"})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to get room"})
+		return
+	}
+
+	p, exists := r.GetParticipant(participantID)
+	if !exists {
+		c.JSON(http.StatusNotFound, gin.H{"error": "participant not found"})
+		return
+	}
+
+	// Close participant connection
+	if err := p.Close(); err != nil {
+		log.Printf("Error closing participant connection: %v", err)
+	}
+
+	// Remove from room
+	r.RemoveParticipant(participantID)
+
+	log.Printf("Kicked participant %s (%s) from room %s", p.Username, participantID, roomID)
+
+	c.JSON(http.StatusOK, gin.H{
+		"status":  "kicked",
+		"message": "participant removed from room",
+	})
+}

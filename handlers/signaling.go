@@ -72,6 +72,7 @@ type SignalingMessage struct {
 	Code          string                    `json:"code,omitempty"`
 	Message       string                    `json:"message,omitempty"`
 	Reason        string                    `json:"reason,omitempty"`
+	IsSpeaking    *bool                     `json:"isSpeaking,omitempty"`
 }
 
 // HandleSignaling handles WebSocket connections for signaling
@@ -171,6 +172,9 @@ func (h *SignalingHandler) handleConnection(p *participant.Participant, claims *
 			if err := h.handleICECandidate(p, &msg); err != nil {
 				log.Printf("Error handling ICE candidate: %v", err)
 			}
+
+		case "speaking-status":
+			h.handleSpeakingStatus(p, &msg)
 
 		default:
 			log.Printf("Unknown message type: %s", msg.Type)
@@ -523,4 +527,27 @@ func (h *SignalingHandler) sendError(p *participant.Participant, code, message s
 		Code:    code,
 		Message: message,
 	})
+}
+
+func (h *SignalingHandler) handleSpeakingStatus(p *participant.Participant, msg *SignalingMessage) {
+	if msg.IsSpeaking != nil {
+		log.Printf("Participant %s speaking status: %v", p.Username, *msg.IsSpeaking)
+		p.SetSpeaking(*msg.IsSpeaking)
+		
+		// Get the room this participant is in
+		room, err := h.roomManager.GetRoom(p.RoomID)
+		if err != nil {
+			log.Printf("Error getting room for speaking status broadcast: %v", err)
+			return
+		}
+		
+		// Broadcast speaking status to other participants in the room
+		h.broadcastToRoom(room, SignalingMessage{
+			Type:          "participant-speaking",
+			ParticipantID: p.ID,
+			UserID:        p.UserID,
+			Username:      p.Username,
+			IsSpeaking:    msg.IsSpeaking,
+		}, p.ID) // Exclude sender
+	}
 }

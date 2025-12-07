@@ -51,12 +51,16 @@ func main() {
 	// Create handlers
 	restHandler := handlers.NewRESTHandler(roomManager, notifier, cfg)
 	signalingHandler := handlers.NewSignalingHandler(roomManager, jwtValidator, notifier)
+	monitorHandler := handlers.NewMonitorHandler(roomManager)
 
 	// Setup router
 	router := gin.Default()
 
 	// Health check
 	router.GET("/health", restHandler.HealthCheck)
+
+	// Monitor UI
+	router.GET("/monitor", monitorHandler.ServeMonitorUI)
 
 	// REST API endpoints
 	api := router.Group("/api")
@@ -66,6 +70,14 @@ func main() {
 		api.GET("/rooms/:roomId", restHandler.GetRoom)
 		api.DELETE("/rooms/:roomId", restHandler.DeleteRoom)
 		api.GET("/rooms/:roomId/participants", restHandler.GetParticipants)
+		api.DELETE("/rooms/:roomId/participants/:participantId", restHandler.KickParticipant)
+		
+		// Monitor API
+		monitor := api.Group("/monitor")
+		{
+			monitor.GET("/stats", monitorHandler.GetStats)
+			monitor.GET("/ws", monitorHandler.HandleMonitorWebSocket)
+		}
 	}
 
 	// WebSocket signaling endpoint
@@ -82,6 +94,7 @@ func main() {
 	log.Printf("=== Connection URLs ===")
 	log.Printf("")
 	log.Printf("Localhost (same machine):")
+	log.Printf("  Monitor UI:     http://localhost:%d/monitor", cfg.Server.Port)
 	log.Printf("  REST API:       http://localhost:%d/api", cfg.Server.Port)
 	log.Printf("  WebSocket:      ws://localhost:%d/signaling?token=<JWT>", cfg.Server.Port)
 	log.Printf("  Health Check:   http://localhost:%d/health", cfg.Server.Port)
@@ -90,6 +103,7 @@ func main() {
 		log.Printf("")
 		log.Printf("LAN Access (from other devices):")
 		for _, ip := range localIPs {
+			log.Printf("  Monitor UI:     http://%s:%d/monitor", ip, cfg.Server.Port)
 			log.Printf("  REST API:       http://%s:%d/api", ip, cfg.Server.Port)
 			log.Printf("  WebSocket:      ws://%s:%d/signaling?token=<JWT>", ip, cfg.Server.Port)
 			log.Printf("  Health Check:   http://%s:%d/health", ip, cfg.Server.Port)
